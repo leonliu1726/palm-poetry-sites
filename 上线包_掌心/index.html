@@ -3318,20 +3318,54 @@ loadWorks();
 })();
 </script>
 <script>
-/* 掌心影音：展示 ＋ 挑灯看剑的四格录入 */
+/* 掌心影音：展示（网页内直接播放）＋ 挑灯看剑录入（可直接传视频文件，或填链接）
+   2026-12-14 改：谁能录入以数据库 admins 表 video 权限为准（现仅挑灯看剑）；
+   视频文件存 works 桶 v/ 目录，单个 ≤50MB（Supabase 免费版上限）；封面不传则自动截一帧。 */
 (function(){
   var TD="kzhoud88"+String.fromCharCode(64)+"gmail.com";
+  var MAXMB=50;
   var HOST="",KEY="";
   function tok(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
     if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k)||"null");
       var x=v&&(v.access_token||(v.currentSession&&v.currentSession.access_token)); if(x) return x;}}}catch(e){}return "";}
-  function isTD(){ var t=tok(); if(!t) return false;
+  function me(){ var t=tok(); if(!t) return "";
     try{ var p=JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))));
-      return String(p.email||"").toLowerCase()===TD; }catch(e){ return false; } }
+      return String(p.email||"").toLowerCase(); }catch(e){ return ""; } }
+  var canCache={who:"",ok:false,at:0};
+  async function canAdd(){ var who=me(); if(!who) return false;
+    if(who===TD) return true;
+    if(canCache.who===who && Date.now()-canCache.at<600000) return canCache.ok;
+    var ok=false;
+    try{ await conf(); var r=await fetch(HOST+"/rest/v1/rpc/is_admin",{method:"POST",
+        headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+tok()},body:JSON.stringify({want:"video"})});
+      ok=r.ok && (await r.json())===true; }catch(e){}
+    canCache={who:who,ok:ok,at:Date.now()}; return ok; }
   async function conf(){ if(HOST) return;
     var h=await (await fetch(location.pathname,{cache:"no-store"})).text();
     HOST=(h.match(/https:\/\/[a-z0-9]+\.supabase\.co/)||[])[0]||"";
     KEY=(h.match(/sb_publishable_[A-Za-z0-9_-]+/)||[])[0]||""; }
+  function isFile(u){ return /\.(mp4|m4v|mov|webm)(\?.*)?$/i.test(u||"") || /\/storage\/v1\/object\/public\/works\/v\//.test(u||""); }
+
+  /* 网页内播放窗 */
+  var pv=null;
+  function play(v){
+    if(!pv){
+      pv=document.createElement("div");
+      pv.style.cssText="position:fixed;inset:0;background:rgba(22,19,15,.86);display:none;align-items:center;justify-content:center;z-index:220;padding:18px;flex-direction:column";
+      pv.innerHTML='<div style="width:100%;max-width:980px;display:flex;justify-content:space-between;align-items:center;color:#fdf9f0;margin-bottom:10px;font-family:var(--kai)"><span class="pv-t" style="font-size:17px"></span><button type="button" class="pv-x" style="background:none;border:1px solid rgba(253,249,240,.6);color:#fdf9f0;border-radius:16px;padding:4px 14px;cursor:pointer;font-size:14px">关闭</button></div>';
+      var vd=document.createElement("video"); vd.controls=true; vd.playsInline=true; vd.setAttribute("playsinline","");
+      vd.style.cssText="width:100%;max-width:980px;max-height:80vh;background:#000;border-radius:8px";
+      pv.appendChild(vd); document.body.appendChild(pv);
+      function shut(){ vd.pause(); vd.removeAttribute("src"); vd.load(); pv.style.display="none"; }
+      pv.querySelector(".pv-x").onclick=shut;
+      pv.addEventListener("click",function(e){ if(e.target===pv) shut(); });
+      document.addEventListener("keydown",function(e){ if(e.key==="Escape" && pv.style.display==="flex") shut(); });
+    }
+    var vd2=pv.querySelector("video"); pv.querySelector(".pv-t").textContent=v.title||"";
+    vd2.poster=v.cover_url||""; vd2.src=v.url; pv.style.display="flex";
+    var pr=vd2.play(); if(pr&&pr.catch) pr.catch(function(){});
+  }
+
   async function render(){
     await conf(); var g=document.getElementById("filmGrid"); if(!g||!HOST) return;
     var rows=[];
@@ -3343,11 +3377,12 @@ loadWorks();
     g.innerHTML="";
     rows.forEach(function(v){
       var a=document.createElement("a"); a.className="film-card"; a.href=v.url||"#";
-      if(/^https?:/.test(v.url||"")) { a.target="_blank"; a.rel="noopener"; }
+      if(isFile(v.url)){ a.addEventListener("click",function(e){ e.preventDefault(); play(v); }); }
+      else if(/^https?:/.test(v.url||"")) { a.target="_blank"; a.rel="noopener"; }
       var cov=document.createElement("div"); cov.className="film-cov";
-      if(v.cover_url){ var im=document.createElement("img"); im.src=v.cover_url; im.alt=v.title||""; cov.appendChild(im); }
+      if(v.cover_url){ var im=document.createElement("img"); im.src=v.cover_url; im.alt=v.title||""; im.loading="lazy"; cov.appendChild(im); }
       else cov.textContent="▶";
-      var play=document.createElement("span"); play.className="film-play"; play.textContent="▶"; cov.appendChild(play);
+      var pl=document.createElement("span"); pl.className="film-play"; pl.textContent="▶"; cov.appendChild(pl);
       var m=document.createElement("div"); m.className="film-meta";
       var b=document.createElement("b"); b.textContent=v.title||"";
       var s=document.createElement("span"); s.textContent=(v.note||"").split("｜")[0]||"";
@@ -3355,65 +3390,119 @@ loadWorks();
       a.appendChild(cov); a.appendChild(m); g.appendChild(a);
     });
   }
-  var box=null,F={};
+
+  /* 从视频截一帧做封面 */
+  function grab(file){ return new Promise(function(res){
+    var done=false; function fin(x){ if(!done){ done=true; try{URL.revokeObjectURL(u);}catch(e){} res(x); } }
+    var u=URL.createObjectURL(file); var v=document.createElement("video");
+    v.muted=true; v.playsInline=true; v.preload="auto"; v.src=u;
+    v.onloadedmetadata=function(){ try{ v.currentTime=Math.min(2,(v.duration||4)/3); }catch(e){ fin(null); } };
+    v.onseeked=function(){ try{ var w=v.videoWidth,h=v.videoHeight; if(!w||!h) return fin(null);
+        var sc=Math.min(1,1280/Math.max(w,h)); var c=document.createElement("canvas"); c.width=Math.round(w*sc); c.height=Math.round(h*sc);
+        c.getContext("2d").drawImage(v,0,0,c.width,c.height); c.toBlob(function(b){ fin(b); },"image/jpeg",0.86); }catch(e){ fin(null); } };
+    v.onerror=function(){ fin(null); }; setTimeout(function(){ fin(null); },15000);
+  }); }
+  function putFile(path,blob,type,onp){ return new Promise(function(res){
+    var x=new XMLHttpRequest(); x.open("POST",HOST+"/storage/v1/object/works/"+path);
+    x.setRequestHeader("apikey",KEY); x.setRequestHeader("Authorization","Bearer "+tok());
+    x.setRequestHeader("Content-Type",type); x.setRequestHeader("x-upsert","false"); x.setRequestHeader("cache-control","max-age=31536000");
+    if(onp) x.upload.onprogress=function(e){ if(e.lengthComputable) onp(e.loaded/e.total); };
+    x.onload=function(){ res(x.status>=200&&x.status<300 ? HOST+"/storage/v1/object/public/works/"+path : null); };
+    x.onerror=function(){ res(null); }; x.send(blob);
+  }); }
+  function stamp(){ return Date.now()+"-"+Math.random().toString(36).slice(2,8); }
+
+  var box=null,F={},busy=false;
   function ui(){ if(box) return;
     box=document.createElement("div");
     box.style.cssText="position:fixed;inset:0;background:rgba(22,19,15,.55);display:none;align-items:center;justify-content:center;z-index:210;padding:18px";
     var p=document.createElement("div");
     p.style.cssText="background:var(--paper);max-width:520px;width:100%;border-radius:12px;padding:26px;max-height:88vh;overflow:auto";
     p.innerHTML='<div style="font-family:var(--kai);font-size:20px;color:var(--seal);margin-bottom:4px">新增一段掌心影音</div>'+
-      '<div style="font-size:12.5px;color:var(--ink-faint);margin-bottom:16px">视频先传到 YouTube 或 B 站，再把链接填在这里。</div>';
-    function row(lab,type,ph){ var w=document.createElement("div"); w.style.cssText="margin-bottom:12px";
-      var l=document.createElement("div"); l.style.cssText="font-size:13px;color:var(--ink-soft);margin-bottom:4px"; l.textContent=lab; w.appendChild(l);
-      var i=document.createElement("input"); i.type=type||"text"; if(ph) i.placeholder=ph;
-      i.style.cssText="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,252,246,.85);font-family:inherit;font-size:14.5px;color:var(--ink);outline:none";
-      w.appendChild(i); p.appendChild(w); return i; }
-    F.t=row("片名","text","例：《归》· 朗诵");
-    F.d=row("说明　例：朗诵 海边　摄制 挑灯看剑","text","");
-    F.u=row("视频链接","url","https://www.youtube.com/… 或 https://www.bilibili.com/…");
-    F.c=row("封面图网址（可留空）","url","https://…");
-    var wf=document.createElement("div"); wf.style.cssText="margin-bottom:14px";
-    wf.innerHTML='<div style="font-size:13px;color:var(--ink-soft);margin-bottom:4px">或从电脑选一张封面</div>';
+      '<div style="font-size:12.5px;color:var(--ink-faint);margin-bottom:16px">填片名，选视频，点保存。封面会自动截取。</div>';
+    var IS="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,252,246,.85);font-family:inherit;font-size:14.5px;color:var(--ink);outline:none";
+    function lab(t,parent){ var l=document.createElement("div"); l.style.cssText="font-size:13px;color:var(--ink-soft);margin-bottom:4px"; l.textContent=t; (parent||p).appendChild(l); return l; }
+    function row(t,type,ph,parent){ var w=document.createElement("div"); w.style.cssText="margin-bottom:12px"; lab(t,w);
+      var i=document.createElement("input"); i.type=type||"text"; if(ph) i.placeholder=ph; i.style.cssText=IS;
+      w.appendChild(i); (parent||p).appendChild(w); return i; }
+    F.t=row("片名（必填）","text","例：《归》· 朗诵");
+    /* 选视频：大按钮 */
+    var vw=document.createElement("div"); vw.style.cssText="margin-bottom:12px"; lab("视频文件（手机或电脑里选一段，"+MAXMB+"MB 以内）",vw);
+    F.v=document.createElement("input"); F.v.type="file"; F.v.accept="video/*,.mp4,.mov,.m4v,.webm"; F.v.style.display="none";
+    var pick=document.createElement("button"); pick.type="button"; pick.className="cj-b1"; pick.textContent="选视频"; pick.style.cssText="padding:10px 22px;font-size:15px";
+    F.vn=document.createElement("span"); F.vn.style.cssText="margin-left:10px;font-size:13px;color:var(--ink-soft)"; F.vn.textContent="还没选";
+    pick.onclick=function(){ F.v.click(); };
+    F.v.onchange=function(){ var f=F.v.files&&F.v.files[0]; if(!f){ F.vn.textContent="还没选"; return; }
+      var mb=f.size/1048576;
+      if(mb>MAXMB){ F.vn.textContent=f.name+"（"+mb.toFixed(1)+"MB，超过 "+MAXMB+"MB）"; F.msg.textContent="这段视频超过 "+MAXMB+"MB，网站存不下。可以剪短一点再传，或先传到 YouTube，把链接填在下面。"; return; }
+      F.vn.textContent=f.name+"（"+mb.toFixed(1)+"MB）"; F.msg.textContent=""; };
+    vw.appendChild(F.v); vw.appendChild(pick); vw.appendChild(F.vn); p.appendChild(vw);
+    F.d=row("说明（可留空）　例：朗诵 海边　摄制 挑灯看剑","text","");
+    /* 不常用：链接与封面 */
+    var more=document.createElement("details"); more.style.cssText="margin-bottom:12px";
+    var sm=document.createElement("summary"); sm.textContent="更多（很少用到）：YouTube / B 站链接、自选封面"; sm.style.cssText="font-size:13px;color:var(--ink-faint);cursor:pointer;margin-bottom:10px";
+    more.appendChild(sm);
+    F.u=row("视频链接（不传文件时才填）","url","https://www.youtube.com/… 或 https://www.bilibili.com/…",more);
+    F.c=row("封面图网址（可留空）","url","https://…",more);
+    var wf=document.createElement("div"); wf.style.cssText="margin-bottom:6px"; lab("或从电脑选一张封面",wf);
     F.f=document.createElement("input"); F.f.type="file"; F.f.accept="image/*"; F.f.style.cssText="font-size:13px";
-    wf.appendChild(F.f); p.appendChild(wf);
+    wf.appendChild(F.f); more.appendChild(wf); p.appendChild(more);
+    /* 进度条 */
+    F.pw=document.createElement("div"); F.pw.style.cssText="display:none;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:8px";
+    F.pb=document.createElement("div"); F.pb.style.cssText="height:100%;width:0;background:var(--seal);transition:width .2s";
+    F.pw.appendChild(F.pb); p.appendChild(F.pw);
     F.msg=document.createElement("div"); F.msg.style.cssText="font-size:13px;color:var(--seal);min-height:20px;margin-bottom:8px"; p.appendChild(F.msg);
     var bar=document.createElement("div"); bar.style.cssText="display:flex;gap:10px;justify-content:flex-end";
     var c=document.createElement("button"); c.className="cj-b2"; c.textContent="取消";
     var s=document.createElement("button"); s.className="cj-b1"; s.textContent="保存";
     bar.appendChild(c); bar.appendChild(s); p.appendChild(bar);
     box.appendChild(p); document.body.appendChild(box);
-    c.onclick=function(){ box.style.display="none"; };
-    box.addEventListener("click",function(e){ if(e.target===box) box.style.display="none"; });
+    c.onclick=function(){ if(!busy) box.style.display="none"; };
+    box.addEventListener("click",function(e){ if(e.target===box && !busy) box.style.display="none"; });
     s.onclick=async function(){
-      var T=tok(); if(!T){ F.msg.textContent="请先登录。"; return; }
-      if(!F.t.value.trim()||!F.u.value.trim()){ F.msg.textContent="片名和链接是必填的。"; return; }
-      F.msg.textContent="保存中……";
-      try{ var cov=F.c.value.trim();
+      if(busy) return;
+      var who=me(); if(!who){ F.msg.textContent="请先登录（右下角「成员登录」）。"; return; }
+      var vf=F.v.files&&F.v.files[0]; var link=F.u.value.trim();
+      if(!F.t.value.trim()){ F.msg.textContent="请填片名。"; return; }
+      if(!vf && !link){ F.msg.textContent="请点「选视频」选一段视频。"; return; }
+      if(vf && vf.size/1048576>MAXMB){ F.msg.textContent="这段视频超过 "+MAXMB+"MB，网站存不下。可以剪短一点再传，或先传到 YouTube。"; return; }
+      busy=true; s.disabled=true; c.disabled=true;
+      try{ await conf(); var url=link, cov=F.c.value.trim();
+        if(vf){
+          var id=stamp(); var ext=((vf.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,""))||"mp4";
+          F.msg.textContent="正在准备封面……";
+          if(!cov && !(F.f.files&&F.f.files[0])){ var shot=await grab(vf);
+            if(shot) cov=await putFile("v/"+id+".jpg",shot,"image/jpeg") || ""; }
+          F.pw.style.display="block"; F.pb.style.width="0";
+          F.msg.textContent="正在上传视频 0%（请别关这个窗口）";
+          var vtype=(ext==="webm")?"video/webm":"video/mp4";
+          url=await putFile("v/"+id+"."+ext,vf,vtype,function(r){ var n=Math.round(r*100); F.pb.style.width=n+"%"; F.msg.textContent="正在上传视频 "+n+"%（请别关这个窗口）"; });
+          if(!url){ F.msg.textContent="视频没能传上去，请检查网络后再点一次保存。"; return; }
+        }
         if(F.f.files&&F.f.files[0]){ var bl=F.f.files[0];
-          var ext=(bl.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
-          var path="v/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
-          var up=await fetch(HOST+"/storage/v1/object/works/"+path,{method:"POST",
-            headers:{apikey:KEY,Authorization:"Bearer "+T,"Content-Type":bl.type||"image/jpeg","x-upsert":"true"},body:bl});
-          if(up.ok) cov=HOST+"/storage/v1/object/public/works/"+path; }
+          var ex2=(bl.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+          var cu=await putFile("v/"+stamp()+"."+ex2,bl,bl.type||"image/jpeg"); if(cu) cov=cu; }
+        F.msg.textContent="正在保存……";
         var r=await fetch(HOST+"/rest/v1/works",{method:"POST",
-          headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+T,Prefer:"return=minimal"},
-          body:JSON.stringify({kind:"video",owner_email:TD,author_name:"掌心影音",
-            title:F.t.value.trim(),url:F.u.value.trim(),note:F.d.value.trim(),cover_url:cov||null})});
-        if(r.ok){ F.msg.textContent="已保存。"; setTimeout(function(){ location.reload(); },1200); }
-        else F.msg.textContent="没能保存（"+r.status+"）。";
+          headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+tok(),Prefer:"return=minimal"},
+          body:JSON.stringify({kind:"video",owner_email:who,author_name:"掌心影音",
+            title:F.t.value.trim(),url:url,note:F.d.value.trim(),cover_url:cov||null})});
+        if(r.ok){ F.pb.style.width="100%"; F.msg.textContent="已保存，马上刷新。"; setTimeout(function(){ location.reload(); },1200); }
+        else F.msg.textContent="没能保存（"+r.status+"）。请把这句话截图发给文刃。";
       }catch(e){ F.msg.textContent="网络不太顺，请稍后再试。"; }
+      finally{ busy=false; s.disabled=false; c.disabled=false; }
     };
   }
-  function place(){
+  async function place(){
     var g=document.getElementById("filmGrid"); if(!g) return;
-    var b=document.getElementById("vdAdd");
-    if(!isTD()){ if(b) b.remove(); return; }
+    var ok=await canAdd(); var b=document.getElementById("vdAdd");
+    if(!ok){ if(b) b.remove(); return; }
     if(b) return;
-    b=document.createElement("div"); b.id="vdAdd"; b.className="cj-add"; b.textContent="＋ 新增一段掌心影音";
+    b=document.createElement("div"); b.id="vdAdd"; b.className="cj-add"; b.textContent="＋ 新增一段掌心影音（可直接传视频）";
     b.onclick=function(){ ui(); box.style.display="flex"; };
     g.parentNode.insertBefore(b,g);
   }
-  render(); setInterval(place,1200);
+  render(); place(); setInterval(place,1500);
 })();
 </script>
 <script>
