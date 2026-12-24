@@ -674,6 +674,14 @@
 .wkr-more a,.wkr-card{color:var(--seal)}
 .wkr-card{display:inline-block;margin-top:14px;font-family:var(--kai)}
 .mw-chip.on{background:var(--seal);color:#fdf9f0}
+/* 2026-12-24 手机首屏：三条滚动消息并成一行，可左右滑动，题头不再被压到下面 */
+@media(max-width:640px){
+  .tk-in{flex-direction:row;align-items:center;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-top:7px;padding-bottom:7px}
+  .tk-in::-webkit-scrollbar{display:none}
+  .tk-seg{flex:0 0 auto;max-width:80vw;min-height:36px;align-items:center;scroll-snap-align:start;padding:0 12px 0 0;border-left:0}
+  .tk-seg + .tk-seg{border-left:1px solid var(--line);padding-left:10px}
+  .tk-seg span{max-width:54vw}
+}
 </style>
 <a class="skip-link" href="#main-content">跳到正文 · Skip to content</a>
 <nav><div class="wrap">
