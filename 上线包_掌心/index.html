@@ -1836,7 +1836,7 @@ async function reload(){
   /* The checked-in roster is a fail-safe: a newly approved friend must not disappear
      from the public directory while the backend record is still being provisioned. */
   (window.ROSTER||[]).forEach(function(m,i){
-    if(!ROWS.some(function(x){return x.name===m.n;})) ROWS.push({name:m.n,grp:m.g,role:'',bio:'',bio_en:'',photo_url:'',sort_order:900+i,updated_at:null});
+    if(!ROWS.some(function(x){return x.name===m.n || (m.n==='谷谦'&&x.name==='古谦');})) ROWS.push({name:m.n,grp:m.g,role:'',bio:'',bio_en:'',photo_url:'',sort_order:900+i,updated_at:null});
   });
   paint(); return true;
 }
