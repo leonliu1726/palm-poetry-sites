@@ -2476,7 +2476,7 @@ loadWorks();
     var t=(document.getElementById("ffTitle")||{}).textContent||"";
     var a=(document.getElementById("ffAuthor")||{}).textContent||"";
     if(!t||/正在取诗|取不到/.test(t)) return false;
-    var s="《"+t.replace(/[《》]/g,"")+"》"+(a?"　"+a.trim():"");
+    var s="《"+t.replace(/[《》]/g,"").replace(/^[—\-\s]+/,"")+"》"+(a?"　"+a.trim():"");
     put(eFF,s,"#fireflies"); cache("ff",{d:dayKey(),t:s}); return true; }
   var c=cached("ff"); if(c&&c.d===dayKey()) put(eFF,c.t,"#fireflies");
   var n1=0, t1=setInterval(function(){ if(ff()||++n1>40) clearInterval(t1); },600);
