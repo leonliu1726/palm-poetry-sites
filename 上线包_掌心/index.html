@@ -690,7 +690,7 @@
   <ul id="primaryNav">
     <li><a href="#bookhouse">掌心书屋<span class="e">The Palm Library</span></a></li>
     <li><a href="#origin">缘起与公约<span class="e">Origin &amp; Covenant</span></a></li>
-    <li><a href="#reading">萤火与文存<span class="e">Fireflies</span></a></li>
+    <li><a href="#reading">萤火与文存<span class="e">Fireflies &amp; Writings</span></a></li>
     <li><a href="#members">成员与作品<span class="e">Members &amp; Works</span></a></li>
     <li><a href="#forum">诗海流风<span class="e">Poems on the Tide</span></a></li>
     <li><a href="#offline-talks">讲座<span class="e">Talks</span></a></li>
@@ -717,7 +717,7 @@
   <div class="h-en">The Palm Poetry Society</div>
   <p class="creed" data-en="In the palm, warmth; in the heart, sincerity. We come and go as fate allows, and laugh and talk without constraint.">掌上有温，心中有诚；来去随缘，谈笑无拘。</p>
   <p class="w-note">掌心是始于二〇一七年多伦多的诗文艺术社群，欢迎世界各地的写作者与读者。<br>在这里读作品、交换意见、认识同行；以开放的心面对未知，在交流与修订中不断学习。<br>不以名气论高下，不以语言划边界。欢迎先读一首诗，再留下你的声音。<br>
-  <span class="w-en">Founded in Toronto in 2017, The Palm brings writers, artists and readers together across borders.<br>Read, exchange ideas and meet fellow writers. Stay open to the unknown; learn through conversation and revision.<br>New and established voices are equally welcome.</span></p>
+  <span class="w-en">Founded in Toronto in 2017, The Palm brings writers, artists and readers together across borders.<br>Read, exchange ideas and meet fellow writers. Stay open to the unknown; learn through conversation and revision.<br>Reputation ranks no one here, and language draws no borders. Read a poem first, then add your voice.</span></p>
 </div></header>
 
 <section id="bookhouse"><div class="wrap">
@@ -881,7 +881,7 @@
       });
       if(!list.length) throw new Error("empty");
       var pick=PalmCommunityPolicy.dailyReading(list,d.getTime());
-      document.getElementById("ffTitle").textContent=pick.t;
+      document.getElementById("ffTitle").textContent=String(pick.t||"").replace(/^[—\-\s]+/,"");
       document.getElementById("ffAuthor").textContent=pick.a;
       document.getElementById("ffLines").innerHTML=pick.h;
     }).catch(function(){
@@ -933,7 +933,7 @@
       <p class="wen-by">—— 陶然</p>
     <div class="wen-en"><p><b>Preface to the Classical Verse — by Tao Ran</b></p>
 <p>“Poetry speaks what the heart is set upon; song draws out the words.”</p>
-<p>Once, in the Central Plain, each of us held to his own calling. Now, in another country, we listen together to the sound of a world in flower.</p>
+<p>Once, in the Central Plain, each of us held to our own calling. Now, in another country, we listen together to the sound of a world in flower.</p>
 <p>We met by river and sea and knew one another at once; we carry the far thought of home. And so The Palm was formed, and we raised our verses together.</p>
 <p>Our minds wander through Han and Tang. Now and then we call for the cup and beat the gunwale; now and then we quarrel over the polishing of a line. Hence this regulated poem, with our names set into it:</p>
 <p><i>Wine-courage raises a wind — twelve fools;<br>a thrown brick will not spoil an immortal’s poem.<br>The Song never had our lines,<br>yet our garden still sings the songs of Song.<br>This one cinnabar spring waters the soil of Zhao;<br>unhurried, fireflies rise into words.<br>Winter plum should stand handsome beside green maple —<br>lake, sea, spring mountain: one more branch in flower.</i></p>
@@ -1150,7 +1150,7 @@
   <div class="stamp"><img src="https://ubzykpglausstbsvijoc.supabase.co/storage/v1/object/public/works/site/palm-seal.png" alt="掌心"></div>
 </div></section>
 
-<div class="wrap" style="margin:24px auto;text-align:center"><p style="margin:0 0 10px">从一首诗、一位作者或一场讲座开始认识掌心。</p><nav aria-label="掌心阅读快捷入口" style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px 24px"><a href="#works">读作品 · Read works</a><a href="#members">认识成员 · Meet members</a><a href="talks.html">查讲座 · Explore talks</a></nav></div>
+<div class="wrap" style="margin:24px auto;text-align:center"><p style="margin:0 0 10px">从一首诗、一位作者或一场讲座开始认识掌心。<br><span class="w-en" style="margin-top:2px">Begin with a poem, a writer or a talk.</span></p><nav aria-label="掌心阅读快捷入口" style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px 24px"><a href="#works">读作品 · Read works</a><a href="#members">认识成员 · Meet members</a><a href="talks.html">查讲座 · Explore talks</a></nav></div>
 <section id="members"><div class="wrap">
   <div class="sec-head"><span class="sec-no">三</span><h2>成员与作品</h2><span class="en">Members &amp; Works</span><div class="rule"></div></div>
   <div class="sub-head" id="roster"><b>成员</b><span class="en">Members</span></div>
@@ -1330,7 +1330,7 @@
   <div class="world-welcome">
     <p class="coda-zh">掌心不大，但可以捧着自己的诗交到另一个人手中。<br>
     你可以带来一首诗、一次阅读的发现，或一个尚无答案的问题。愿我们彼此照亮，一起走向更辽阔的世界。</p>
-    <p class="coda-en">Bring a poem, a discovery from your reading, or a question without an answer. Let us learn from one another and keep the conversation open.</p>
+    <p class="coda-en">The Palm is small, yet it can carry a poem from one pair of hands to another.<br>Bring a poem, a discovery from your reading, or a question without an answer. May we light the way for one another, toward a wider world.</p>
   </div>
   <details class="ph-fold" id="world-gallery"><summary><span class="acc-t">行旅图集 · 共 12 张</span></summary>
   <p data-en="Different places and languages offer different ways of seeing. These photographs record members’ travels; they are an invitation to exchange experiences, not a list of institutional partnerships. You are welcome to send a photograph you have the right to share, with a caption or a poem. We will agree with you on how it appears and how you are credited.">不同地方、不同语言，带来不同的看法。这里的照片记录朋友们的行旅，也邀请更多经历进入对话。欢迎提供你有权分享的照片，附上一句注脚或一首小诗；展示与署名由编辑与你确认。</p>
